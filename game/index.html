@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boxyard</title>
+<meta name="claude:search" content="Boxyard is a 3D shipping container makeover game. You arrange one to three containers, cut openings with an angle grinder, weld in and seal doors and windows, spray paint them, insulate, frame, wire and board the inside, add decks, pergolas and timber cladding, furnish the rooms in a chosen colour look, then walk through the finished tiny house, mancave or hobby room in first person. When it is done, the game films a timelapse video of the build to save and share.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&family=Big+Shoulders+Stencil+Text:wght@800&display=swap" rel="stylesheet">
+<style>
+/* One palette in both themes: the side of a painted container, white stencil lettering, a safety-yellow action colour. */
+:root{color-scheme:light;--box:#c23f1d;--rib:#a83416;--ink:#17201f;--dim:#55605e;--panel:#fff;--well:#eceeed;--line:#d3d8d6;--go:#ffcf1f;--ok:#1d7a46;--bad:#b3261e;--head:"Barlow Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}html,body{height:100%;margin:0}
+body{font:500 15px/1.45 Barlow,system-ui,sans-serif;color:var(--ink);background:var(--panel);overflow:hidden;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 348px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}button:disabled{opacity:.42;cursor:default}:focus-visible{outline:3px solid #1240e0;outline-offset:2px}
+body>header{grid-column:1/-1;display:flex;align-items:stretch;gap:18px;padding:0 14px;color:#fff;background:repeating-linear-gradient(90deg,var(--box) 0 15px,var(--rib) 15px 18px,#b43918 18px 30px,#d24c28 30px 32px)}
+#logo{font:800 34px/1 "Big Shoulders Stencil Text","Arial Narrow",sans-serif;margin:0;align-self:center}
+#name{align-self:center;width:150px;height:36px;padding:0 10px;font:600 16px Barlow,sans-serif;color:#fff;background:rgb(0 0 0/.24);border:0;border-radius:4px}
+#tabs{display:flex;gap:2px;flex:1;justify-content:center}#tabs button{padding:9px 12px 8px;text-align:left;line-height:1.15;position:relative}#tabs b{display:block;font:700 20px/1.05 var(--head)}#tabs small{font-size:13px;opacity:.92}
+#tabs button:hover:not(:disabled,[aria-current=step]){background:rgb(0 0 0/.16)}#tabs [aria-current=step]{background:var(--panel);color:var(--ink)}#tabs .ok small::after{content:"";display:inline-block;width:9px;height:5px;margin:0 0 3px 6px;border:solid;border-width:0 0 2px 2px;rotate:-45deg}
+.tools{display:flex;gap:6px;align-items:center}.tools .btn{background:rgb(0 0 0/.24);border-color:transparent;color:#fff}.tools .btn:hover:not(:disabled){background:rgb(0 0 0/.4)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:0 13px;border:1px solid var(--line);border-radius:4px;background:var(--panel);font-weight:600;text-decoration:none;color:inherit;white-space:nowrap}.btn:hover:not(:disabled){border-color:var(--ink)}.btn.go{background:var(--go);border-color:#dcae00;color:#1a1500}.btn.bad{color:var(--bad)}.btn.on{background:var(--ink);color:#fff}.btn.wide{width:100%}.btn.big{flex-direction:column;min-height:66px;font-weight:500;white-space:normal}.btn.big b{font:700 24px/1.1 var(--head)}
+#stage{position:relative;overflow:hidden;background:#b9d3e4}#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}.dim{position:absolute;left:0;top:0;padding:1px 7px;font:700 16px/1.35 var(--head);background:var(--ink);color:#fff;border-radius:3px;white-space:nowrap}
+#brief{position:absolute;left:14px;top:14px;padding:11px 15px 12px;background:rgb(255 255 255/.93);border-radius:4px;pointer-events:none}#brief b{font:700 19px/1.1 var(--head)}ul{list-style:none;margin:6px 0 0;padding:0}li{padding-left:22px;position:relative;color:var(--dim)}li::before{content:"";position:absolute;left:0;top:5px;width:12px;height:12px;border:2px solid #9aa3a1;border-radius:2px}li.ok{color:var(--ok);font-weight:600}li.ok::before{height:6px;border:solid;border-width:0 0 3px 3px;rotate:-45deg;border-radius:0}
+#hint{position:absolute;left:14px;bottom:14px;margin:0;padding:7px 13px;background:rgb(23 32 31/.84);color:#e6ebe9;border-radius:4px;font-size:14px;pointer-events:none;max-width:calc(100% - 330px)}#hint b{color:#fff}#hint:empty{display:none}
+#views{position:absolute;right:14px;bottom:14px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}#views [aria-pressed=true]{background:var(--ink);color:#fff}#lvl{display:flex;gap:2px;background:var(--panel);border-radius:4px;padding:2px}#lvl button{padding:0 11px;border-radius:3px;font-weight:600}
+#toast{position:absolute;left:50%;bottom:66px;translate:-50% 10px;opacity:0;pointer-events:none;transition:.2s;display:flex;gap:14px;align-items:center;padding:10px 16px;background:var(--ink);color:#fff;border-radius:4px;max-width:min(560px,90%)}#toast.on{opacity:1;translate:-50% 0;pointer-events:auto}#toast button{background:var(--go);color:#1a1500;font-weight:600;border-radius:3px;padding:6px 12px;white-space:nowrap}
+#ring{position:absolute;width:76px;height:76px;translate:-50% -50%;border-radius:50%;pointer-events:none;background:conic-gradient(#fff calc(var(--p)*360deg),rgb(0 0 0/.4) 0);mask:radial-gradient(closest-side,#0000 76%,#000 78%)}#ring[data-z=gold]{background:conic-gradient(var(--go) calc(var(--p)*360deg),rgb(0 0 0/.4) 0);scale:1.14}#ring[data-z=hot]{background:conic-gradient(#ff4a2c calc(var(--p)*360deg),rgb(0 0 0/.4) 0)}
+#meter{position:absolute;left:50%;top:18px;translate:-50%;width:240px;height:12px;background:rgb(0 0 0/.45);border-radius:6px;overflow:hidden;pointer-events:none}#meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff7a1c,var(--go))}
+.pop{position:absolute;translate:-50% -64px;font:700 24px var(--head);color:#fff;padding:3px 12px 4px;background:rgb(23 32 31/.8);border-radius:4px;pointer-events:none;animation:pop 1s forwards;white-space:nowrap}@keyframes pop{0%{opacity:0;scale:.7}18%{opacity:1;scale:1.08}100%{opacity:0;translate:-50% -112px}}
+#loading{position:absolute;inset:0;display:grid;place-items:center;font:700 22px var(--head)}
+aside{overflow:auto;background:var(--panel);border-left:1px solid var(--line)}section{padding:15px 17px 16px;border-bottom:1px solid var(--line)}h2{font:700 22px/1.1 var(--head);margin:0 0 9px}section p{margin:0 0 11px;color:var(--dim)}section h2+p{margin-top:-4px}.qual{font:700 24px var(--head)!important;color:var(--ok)!important;margin:0!important}
+.row{display:flex;gap:6px;flex-wrap:wrap}.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.seg{display:flex;background:var(--well);border-radius:5px;padding:3px}.seg button{flex:1;min-height:36px;border-radius:3px;font-weight:600}[aria-pressed=true]{--on:1}.seg [aria-pressed=true]{background:var(--panel);box-shadow:0 1px 3px #0003}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:11px}.chips button,#lvl button{min-height:36px}.chips button{padding:0 12px;background:var(--well);border-radius:4px;font-weight:600}.chips [aria-pressed=true],#lvl [aria-pressed=true]{background:var(--ink);color:#fff}
+.lay,.sten,.lins{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.lay button,.sten button,.lins button,.cat button{background:var(--well);border-radius:4px;padding:6px 5px 8px;font-size:14px;line-height:1.2;font-weight:600;outline-offset:-2px}.lay svg,.sten svg{width:100%;display:block;margin-bottom:5px}.lins{margin-top:11px}.lins canvas{width:100%;display:block;margin-bottom:6px;border-radius:3px}
+.cat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.cat canvas{width:100%;aspect-ratio:1;display:block}
+:is(.lay,.sten,.lins,.cat,.pick,.looks) button:hover{background:#dfe3e1}:is(.sten,.lins,.cat,.pick,.looks) [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--box)}
+.pick{display:grid;gap:6px}.pick button{text-align:left;padding:9px 13px;background:var(--well);border-radius:4px}.pick b{display:block;font:700 18px/1.15 var(--head)}.pick span{color:var(--dim);font-size:14px}
+.looks{display:grid;grid-template-columns:1fr 1fr;gap:8px}.looks button{text-align:left;background:var(--well);border-radius:4px;padding:0 0 8px;overflow:hidden}.looks i{display:grid;grid-template-columns:2fr 1fr 1fr;grid-template-rows:26px 26px}.looks i b:first-child{grid-row:1/3}.looks i b:nth-child(4){grid-column:2}.looks i b:nth-child(6){display:none}.looks span{display:block;padding:7px 10px 0;font-weight:600;line-height:1.2}.looks small{display:block;padding:0 10px;line-height:1.25;font-size:13px;color:var(--dim)}
+.sws{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:6px;margin-bottom:9px}.sw{aspect-ratio:1;border-radius:4px;box-shadow:inset 0 0 0 1px #0002}.sw[aria-pressed=true]{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}.sw.any{background:conic-gradient(#e33,#fd2,#3c5,#29e,#a3d,#e33);position:relative;overflow:hidden;cursor:pointer}.sw.any input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.sw.auto{font-size:13px;font-weight:600;background:var(--well)}
+.slots{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.slots button{display:flex;align-items:center;gap:7px;min-height:36px;padding:0 11px 0 6px;background:var(--well);border-radius:4px;font-weight:600}.slots i{width:24px;height:24px;border-radius:3px;box-shadow:inset 0 0 0 1px #0002}.slots [aria-pressed=true]{background:var(--ink);color:#fff}
+.hole{padding:9px 0;border-top:1px solid var(--line)}.hole:first-of-type{border-top:0}.hole span{color:var(--dim)}.hole span b{color:var(--ink)}.hole div{display:flex;gap:6px;margin-top:6px}.rng{display:grid;gap:4px;margin-top:13px;font-weight:600}input[type=range]{accent-color:var(--box);width:100%;height:28px;margin:0}
+#hud{display:none}body.walking{grid-template-columns:minmax(0,1fr) 0}body.walking aside,body.walking #views,body.walking #hint,body.walking #labels{display:none}
+body.walking #hud{display:flex;position:absolute;left:50%;bottom:16px;translate:-50%;gap:8px;align-items:center;padding:9px;background:rgb(23 32 31/.84);color:#fff;border-radius:5px;width:max-content;max-width:calc(100% - 24px);flex-wrap:wrap;justify-content:center}#hud label{display:flex;align-items:center;gap:10px;padding:0 8px;font-weight:600}#hud input{width:150px;accent-color:var(--go)}#hud .btn{color:var(--ink)}
+#how{display:none;position:absolute;left:50%;top:16px;translate:-50%;width:max-content;max-width:52%;text-align:center;margin:0;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none;font-size:14px}body.walking:not(.locked) #how{display:block}body.walking #brief{opacity:.85}#dot{display:none;position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2px;border-radius:50%;background:#fffc;pointer-events:none}body.walking #dot{display:block}#pad{display:none}
+/* working in first person: the panel gets out of the way and the job card takes over */
+#job,#picks,#keys,#grab{display:none}#visor{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .07s;background:radial-gradient(ellipse 46% 40% at 50% 50%,rgb(12 44 22/.52) 0 62%,rgb(3 9 5/.985) 78%)}
+body.hands{grid-template-columns:minmax(0,1fr) 0}body.hands :is(aside,#views,#hint,#labels,#brief){display:none}
+body.hands #job{display:block;position:absolute;left:14px;top:14px;width:268px;padding:14px 16px 15px;background:rgb(23 32 31/.88);color:#fff;border-radius:5px}#job h2{font-size:25px;margin:0 0 7px}#job p{margin:0 0 12px;color:#dfe6e3;line-height:1.38}
+#job ol,.trades{list-style:none;margin:0 0 11px;padding:0;counter-reset:n}:is(#job,.trades) li{padding:2px 0 2px 24px;color:#a9b5b1}:is(#job,.trades) li::before{top:7px;width:11px;height:11px;border-color:#7f8b87}:is(#job,.trades) li.now{color:#fff;font-weight:600}:is(#job,.trades) li.now::before{border-color:var(--go);background:var(--go)}:is(#job,.trades) li.ok{color:#8fd6a8;font-weight:500}:is(#job,.trades) li.ok::before{top:7px;height:6px;border-color:#8fd6a8}.trades li{color:var(--dim)}.trades li.now{color:var(--ink)}.trades li.ok{color:var(--ok)}.trades li.ok::before{border-color:var(--ok)}
+#job .bar{height:9px;border-radius:5px;background:#0006;overflow:hidden;margin-bottom:11px}#job .bar i{display:block;height:100%;width:0;background:var(--go)}#job .btn{color:var(--ink);min-height:36px}#job .btn:not(.go){background:#ffffffe8}kbd{font:600 12px/1 Barlow,sans-serif;padding:3px 5px;border-radius:3px;background:#0000001f;margin-left:7px}
+body.hands #picks:not([hidden]){display:flex;position:absolute;left:50%;bottom:54px;translate:-50%;gap:6px;padding:7px;background:rgb(23 32 31/.88);border-radius:5px;color:#fff}#picks button{display:flex;align-items:center;gap:5px;min-height:38px;padding:3px 7px 3px 4px;border-radius:4px;font-weight:600}#picks i{width:30px;height:30px;border-radius:3px;box-shadow:inset 0 0 0 1px #fff4}#picks kbd{background:#ffffff26;margin:0}#picks [aria-pressed=true]{background:#fff;color:var(--ink)}#picks [aria-pressed=true] kbd{background:#0002}
+body.hands #keys{display:block;position:absolute;left:50%;bottom:14px;translate:-50%;margin:0;padding:6px 13px;background:rgb(23 32 31/.72);color:#dfe6e3;border-radius:4px;font-size:14px;pointer-events:none;white-space:nowrap}#keys b{color:#fff}
+body.hands #dot{display:block;width:7px;height:7px;margin:-3.5px;background:#fff;box-shadow:0 0 0 1.5px #0008}body.hands:not(.locked) #dot{display:none}body.hands:not(.locked,.free) #grab{display:block;position:absolute;left:50%;top:62%;translate:-50%;margin:0;padding:9px 18px;font:700 22px/1.2 var(--head);background:var(--go);color:#1a1500;border-radius:4px;pointer-events:none}body.hands #toast{bottom:104px}
+.tick{display:flex;align-items:center;gap:9px;min-height:36px;margin:4px 0 8px;font-weight:600;cursor:pointer}.row+.tick{margin:10px 0 0}.tick input{width:20px;height:20px;margin:0;accent-color:var(--box)}
+dialog{width:min(980px,calc(100vw - 32px));max-height:calc(100dvh - 40px);padding:0 22px 22px;border:0;border-radius:6px;background:var(--panel);color:var(--ink);overflow:auto}dialog::backdrop{background:rgb(15 22 21/.6)}dialog header{display:flex;gap:8px;align-items:center;padding:17px 0 13px;position:sticky;top:0;background:var(--panel);z-index:1}dialog header h2{font-size:34px;margin:0;flex:1}
+.yard{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}.yard button:not(.btn){display:block;width:100%;text-align:left}.yard img{width:100%;aspect-ratio:8/5;object-fit:cover;display:block;border-radius:4px;margin-bottom:8px;background:var(--well)}.yard b{display:block;font:700 21px/1.15 var(--head)}.yard span{color:var(--dim)}.yard .new{align-self:start;aspect-ratio:8/5;padding:18px!important;color:#fff;border-radius:4px;background:repeating-linear-gradient(90deg,var(--box) 0 15px,var(--rib) 15px 18px,#b43918 18px 30px,#d24c28 30px 32px)}.yard .new b{font-size:29px}.yard .new span{color:#fff}.card>div{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:7px}
+.polaroid{margin:0;padding:11px 11px 0;background:#fff;box-shadow:0 2px 14px #0003;border-radius:3px}.polaroid img{width:100%;display:block;max-height:44vh;object-fit:cover}figcaption{font:700 25px/1 var(--head);padding:13px 4px 15px}
+.sheet{display:grid;grid-template-columns:1fr 1fr;gap:26px;padding:19px 0 50px;position:relative}.sheet h3{font:700 21px var(--head);margin:0}dl{display:grid;grid-template-columns:auto 1fr;gap:4px 18px;margin:6px 0 0}dt{color:var(--dim)}dd{margin:0;font-weight:600}.stamp{position:absolute;right:14px;bottom:2px;rotate:-5deg;padding:5px 15px;font:800 35px "Big Shoulders Stencil Text",sans-serif;color:var(--box);border:4px solid;border-radius:5px;mix-blend-mode:multiply}
+body.filming #stage>*,body.filming aside{visibility:hidden}body.filming #stage{background:#17201f}.reel h3{font:700 21px var(--head);margin:16px 0 7px}.reel p{margin:0 0 6px;max-width:62ch}.reel .seg small{display:block;font-weight:500;font-size:13px;color:var(--dim)}.reel .note{margin:8px 0 0;color:var(--dim)}.reel>.btn.wide{margin-top:8px;min-height:46px}.shoot{display:grid;justify-items:center;gap:12px}.shoot :is(canvas,video){display:block;max-width:100%;height:min(66vh,720px);aspect-ratio:9/16;background:#10181a;border-radius:4px}.shoot.wide :is(canvas,video){aspect-ratio:16/9;height:auto;width:min(100%,117vh)}.shoot.square :is(canvas,video){aspect-ratio:1}.shoot .bar{width:min(100%,460px);height:10px;border-radius:5px;background:var(--well);overflow:hidden}.shoot .bar i{display:block;height:100%;width:0;background:var(--box)}.shoot p{color:var(--dim);font-weight:600;font-variant-numeric:tabular-nums}
+@media(max-width:1340px){#name{display:none}#tabs button{padding-inline:9px}body>header{gap:10px}}@media(max-width:1130px){#redo{display:none}#tabs small{display:none}#tabs button{padding-block:14px}}
+@media(max-width:820px){body{grid-template:auto minmax(0,1.1fr) minmax(0,1fr)/minmax(0,1fr)}body>header{flex-wrap:wrap;gap:0 10px;padding:6px 10px 0}#tabs{order:3;flex-basis:100%;overflow-x:auto;justify-content:flex-start}#tabs button{flex:none}.tools{margin-left:auto}aside{border-left:0;border-top:1px solid var(--line)}#hint,#brief,#how{display:none!important}body.walking{grid-template:auto minmax(0,1fr)/minmax(0,1fr)}.sheet{grid-template-columns:1fr}}
+@media(pointer:coarse){body.walking #pad{display:grid;grid-template-columns:repeat(3,52px);gap:5px;position:absolute;left:14px;bottom:140px}#pad button{height:52px;background:rgb(23 32 31/.65);color:#fff;border-radius:6px;font-weight:600;font-size:13px}#pad button:first-child{grid-column:2}#pad button:nth-child(2){grid-column:1}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="logo">Boxyard</h1>
+  <input id="name" aria-label="Name of this build" maxlength="40" value="">
+  <nav id="tabs" aria-label="Stages">
+    <button data-m="site" data-a="stage:site"><b>Place</b><small></small></button>
+    <button data-m="cut" data-a="stage:cut"><b>Cut</b><small></small></button>
+    <button data-m="weld" data-a="stage:weld"><b>Weld</b><small></small></button>
+    <button data-m="paint" data-a="stage:paint"><b>Paint</b><small></small></button>
+    <button data-m="line" data-a="stage:line"><b>Inside</b><small></small></button>
+    <button data-m="out" data-a="stage:out"><b>Outside</b><small></small></button>
+    <button data-m="fit" data-a="stage:fit"><b>Furnish</b><small></small></button>
+    <button data-m="walk" data-a="stage:walk"><b>Walk in</b><small></small></button>
+  </nav>
+  <div class="tools"><button class="btn" id="undo" data-a="undo">Undo</button><button class="btn" id="redo" data-a="redo">Redo</button><button class="btn" id="sound" data-a="sound">Sound on</button><button class="btn" data-a="yard">My builds</button></div>
+</header>
+<main id="stage">
+  <canvas id="c" aria-label="3D view of your containers"></canvas>
+  <div id="labels" aria-hidden="true"></div>
+  <div id="brief"></div>
+  <div id="meter" hidden><i></i></div>
+  <div id="ring" hidden></div>
+  <p id="hint"></p>
+  <div id="views"><div id="lvl" hidden></div><button class="btn" id="roof" data-a="roof">Roof off</button><button class="btn" id="plan" data-a="plan">Floor plan</button><button class="btn" data-a="home">Reset view</button></div>
+  <div id="visor"></div>
+  <div id="dot"></div>
+  <div id="job"></div>
+  <div id="picks" hidden></div>
+  <p id="keys"><b>Hold</b> to work · <b>WASD</b> move · <b>Q E</b> lift down and up · <b>Shift</b> hurry · <b>Esc</b> free the mouse</p>
+  <p id="grab">Click to pick up the tool</p>
+  <p id="how">Click, then look with the mouse. WASD to walk, Shift to hurry, Esc to free the mouse.</p>
+  <div id="pad"><button data-k="w">Go</button><button data-k="arrowleft">Left</button><button data-k="s">Back</button><button data-k="arrowright">Right</button></div>
+  <div id="hud"><label>Time of day<input type="range" id="time" min="5" max="22" step=".1" value="15"></label><button class="btn" id="lights" data-a="lights">Lights off</button><button class="btn" data-a="photo">Take a photo</button><button class="btn" data-a="film">Make a timelapse</button><button class="btn go" data-a="keys">Hand over the keys</button><button class="btn" data-a="stage:fit">Back to work</button></div>
+  <div id="toast" role="status"></div>
+  <div id="loading">Unlocking the yard…</div>
+</main>
+<aside aria-label="Tools for this stage"></aside>
+<dialog id="dlg" aria-label="Boxyard"></dialog>
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script src="vendor/RoundedBoxGeometry.js"></script>
+<script src="vendor/RoomEnvironment.js"></script>
+<script src="js/data.js"></script>
+<script src="js/parts.js"></script>
+<script src="js/tex.js"></script>
+<script src="js/gfx.js"></script>
+<script src="js/items.js"></script>
+<script src="js/boxes.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/world.js"></script>
+<script src="js/nature.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/walk.js"></script>
+<script src="js/hands.js"></script>
+<script src="js/line.js"></script>
+<script src="js/out.js"></script>
+<script src="js/examples.js"></script>
+<script src="js/reel.js"></script>
+<script src="js/film.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

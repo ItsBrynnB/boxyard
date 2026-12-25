@@ -1,0 +1,48 @@
+/* Boxyard surfaces: every texture is worked out pixel by pixel here, as colour, relief and shine together. No image files.
+   A surface is a function (u, v, px, py) -> writes o.c (0..1 brightness), o.w (warmth), o.h (height), o.r (roughness multiplier). */
+const NOI = (() => {   // repeating smooth noise. px and py say how many cells before it repeats
+  const L = new Float32Array(65536); let s = 1234567; for (let i = 0; i < 65536; i++) { s = (s * 16807) % 2147483647; L[i] = s / 2147483647; }
+  return (x, y, px = 256, py = 256, k = 0) => { let a = Math.floor(x), b = Math.floor(y), f = x - a, g = y - b; f *= f * (3 - 2 * f); g *= g * (3 - 2 * g); a = ((a % px) + px) % px; b = ((b % py) + py) % py; const c = (a + 1) % px, d = (b + 1) % py, q = (i, j) => L[((j * 131 + k * 977) & 255) * 256 + ((i + k * 57 + j * 7) & 255)]; const t = q(a, b), m = q(a, d); return t + (q(c, b) - t) * f + (m + (q(c, d) - m) * f - t - (q(c, b) - t) * f) * g; };
+})();
+const FBM = (u, v, n, oct = 4, k = 0) => { let a = .5, s = 0, w = 0; for (let i = 0; i < oct; i++) { s += a * NOI(u * n, v * n, n, n, k + i); w += a; a *= .5; n *= 2; } return s / w; };
+const sst = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+/* timber: grain runs along u */
+function timber(o, u, v, k = 0, soft = 1) {
+  const cath = NOI(u * 2, v * 3, 2, 3, k), ring = .5 + .5 * Math.sin(6.2832 * (v * 11 + 2.6 * cath + .25 * NOI(u * 7, v * 9, 7, 9, k + 1))), fine = NOI(u * 9, v * 190, 9, 190, k + 2), mid = NOI(u * 4, v * 46, 4, 46, k + 3), pore = sst(.74, .9, NOI(u * 40, v * 250, 40, 250, k + 4)) * ring;
+  const d = (.13 * ring * ring + .1 * mid + .1 * fine + .2 * pore) * soft; o.c = 1.06 - d * .85; o.w = d * .8; o.h = .62 - .12 * ring - .16 * fine - .4 * pore; o.r = .86 + .3 * pore + .12 * mid; return o;
+}
+const PLANK = new Map();   // herringbone is laid once as flat ids, then shaded like any other board
+function herringIds() { const c = cv(512, 512, x => { x.imageSmoothingEnabled = false; x.fillStyle = '#000'; x.fillRect(0, 0, 512, 512); let n = 1; const L = 128, w = 32; seed = 11; for (let i = -8; i < 24; i++) for (let j = -8; j < 24; j++) { const X = i * w, Y = j * w, m = (((i - j) % 8) + 8) % 8, id = ((i & 15) * 16 + (j & 15)) || 1; if (m === 0) { x.fillStyle = `rgb(${id},0,255)`; x.fillRect(X + 1, Y + 1, L - 2, w - 2); } if (m === 7) { x.fillStyle = `rgb(${id},255,255)`; x.fillRect(X + 1, Y + 1, w - 2, L - 2); } } }); return c.getContext('2d').getImageData(0, 0, 512, 512).data; }
+const edge = (x, n, w) => { const f = x * n % 1; return Math.min(f, 1 - f) / n < w ? 0 : sst(w, w * 2.6, Math.min(f, 1 - f) / n); };   // 0 in a joint, 1 on the board
+const SURF = {   // size, relief strength, painter
+  wood: [1024, 2.2, (o, u, v) => timber(o, u, v, 3)],
+  raw: 'ply', ply: [1024, 2, (o, u, v) => { timber(o, u, v * .5, 21, .85); const e = Math.min(edge(u, 1, .0015), edge(v, 1, .0015)); o.c *= .72 + .28 * e; o.h *= .3 + .7 * e; }],
+  boards: [1024, 3, (o, u, v) => { const i = Math.floor(v * 4) & 3, j = ((i * 197) % 512) / 512, e = Math.min(edge(v, 4, .0024), edge(((u - j) % 1 + 1) % 1, 1, .0022)); timber(o, u + i * .37, v, i * 9 + 40); o.c *= [.9, 1, .84, .95][i] * (.42 + .58 * e); o.h = o.h * .35 + .65 * e; o.r += (1 - e) * .5; }],
+  herring: [1024, 3, (o, u, v, x, y) => { const d = PLANK.get('h') || PLANK.set('h', herringIds()).get('h'), q = ((y >> 1) * 512 + (x >> 1)) * 4, id = d[q]; if (!d[q + 2]) { o.c = .3; o.w = .3; o.h = 0; o.r = 1.4; return; } d[q + 1] ? timber(o, v * 2 + id * .13, u, id % 29 + 50) : timber(o, u * 2 + id * .13, v, id % 29 + 50); o.c *= .8 + .24 * NOI(id * 3.7, id * 1.3); o.h = o.h * .3 + .7; }],
+  check: [512, 2, (o, u, v) => { const e = Math.min(edge(u, 4, .003), edge(v, 4, .003)), t = (Math.floor(u * 4) + Math.floor(v * 4)) & 1, vein = sst(.06, 0, Math.abs(FBM(u, v, 4, 4, t * 5) - .5)); o.c = e < .5 ? .5 : t ? .98 - vein * .12 : .2 + vein * .13; o.w = 0; o.h = e; o.r = e < .5 ? 3.2 : .75 + .4 * FBM(u, v, 5, 3, 9); }],
+  ship: [1024, 5, (o, u, v) => { let e = 1; for (const f of [.339, .839]) { const d = Math.abs(v - f); e = Math.min(e, sst(.004, .011, d)); } const br = NOI(u * 6, v * 260, 6, 260, 5); o.c = (.985 - .03 * br) * (.5 + .5 * e); o.w = (1 - e) * .1; o.h = .25 + .7 * e + .05 * br + .04 * FBM(u, v, 6, 2, 3); o.r = .9 + .25 * br; }],
+  groove: [1024, 5, (o, u, v) => { const e = edge(u, 8, .0045), br = NOI(u * 260, v * 6, 260, 6, 5), t = NOI(Math.floor(u * 8), 1, 8, 8, 4); o.c = (.96 + .035 * t - .03 * br) * (.48 + .52 * e); o.w = (1 - e) * .1; o.h = .2 + .74 * e + .05 * br; o.r = .9 + .25 * br; }],
+  slat: [1024, 7, (o, u, v) => { const f = u * 16 % 1, e = sst(.1, .17, f) * sst(.9, .83, f), i = Math.floor(u * 16); timber(o, v + i * .21, u, i + 70); o.c = e < .02 ? .1 : o.c * (.86 + .14 * NOI(i, 3, 16, 16)) * (.35 + .65 * e); o.h = e * (.8 + .2 * o.h); o.r = e < .02 ? 1.4 : o.r; }],
+  brick: [1024, 7, (o, u, v) => { const j = Math.floor(v * 12), uu = u + (j & 1) * .125, i = Math.floor(uu * 4) & 3, wob = (FBM(u, v, 24, 2, 7) - .5) * .008, fu = Math.abs((uu * 4 % 1) - .5) / 4, fv = Math.abs((v * 12 % 1) - .5) / 12, d = Math.min(.125 - fu, (.0417 - fv)) + wob, e = sst(.004, .0105, d), n = FBM(u, v, 16, 4, 2), t = NOI(i * 3.1 + j * 1.7, j * 2.3, 256, 256, 8); o.c = e < .5 ? .86 + n * .14 : (.5 + .42 * t + .16 * n); o.w = e < .5 ? -.12 : .08 * t; o.h = e * (.72 + .28 * n) + (1 - e) * .12 * n; o.r = 1; }],
+  fabric: [1024, 3.2, (o, u, v) => { const n = 150, x = u * n, y = v * n, over = (Math.floor(x) + Math.floor(y)) & 1, a = Math.sin((x % 1) * 3.1416), b = Math.sin((y % 1) * 3.1416), h = over ? a * (.6 + .4 * b) : b * (.6 + .4 * a), t = NOI(over ? x : x * .15, over ? y * .15 : y, 150, 150, 3); o.c = .86 + .13 * h + .08 * (t - .5); o.w = 0; o.h = h; o.r = 1; }],
+  carpet: [512, 4, (o, u, v) => { const a = NOI(u * 128, v * 128, 128, 128, 2), b = NOI(u * 200, v * 200, 200, 200, 3), m = FBM(u, v, 5, 3, 4); o.c = .62 + .28 * a + .14 * b + .1 * (m - .5); o.w = 0; o.h = a * .7 + b * .3; o.r = 1; }],
+  conc: [1024, 1.6, (o, u, v) => { const m = FBM(u, v, 3, 5, 1), f = FBM(u, v, 40, 3, 2), pit = sst(.8, .88, NOI(u * 90, v * 90, 90, 90, 6)); o.c = .82 + .2 * m + .06 * (f - .5) - .1 * pit; o.w = .03 * m; o.h = .7 + .15 * f - .35 * pit; o.r = .55 + .8 * m + .5 * pit; }],
+  board: [512, .9, (o, u, v) => { const a = FBM(u, v, 48, 3, 4); o.c = 1; o.w = 0; o.h = a; o.r = .92 + .16 * a; }],
+  bare: [512, .7, (o, u, v) => { const a = FBM(u, v, 6, 5, 4), s = NOI(u * 3, v * 120, 3, 120, 6); o.c = .86 + .14 * a; o.w = 0; o.h = a * .6 + s * .2; o.r = .7 + .6 * a; }],
+  metal: [512, .5, (o, u, v) => { const a = FBM(u, v, 5, 5, 8); o.c = 1; o.w = 0; o.h = FBM(u, v, 60, 2, 2); o.r = .65 + .7 * a; }],
+  ground: [1024, 2.6, (o, u, v) => { const a = FBM(u, v, 9, 6, 1), b = FBM(u, v, 90, 3, 5), g = NOI(u * 170, v * 170, 170, 170, 9), p = g * g * g; o.c = .74 + .26 * a + .2 * (b - .5) + .12 * p; o.w = .04 * a; o.h = a * .12 + b * .4 + p * .5; o.r = 1; }],
+  bark: [512, 5, (o, u, v) => { const a = NOI(u * 14 + 2 * NOI(u * 5, v * 5, 5, 5), v * 4, 14, 4, 2), b = FBM(u, v, 24, 3, 3), h = sst(.25, .7, a) * .8 + b * .2; o.c = .45 + .55 * h; o.w = .1; o.h = h; o.r = 1; }],
+};
+const TEX = {};
+function surface(k) {
+  if (TEX[k]) return TEX[k]; let q = SURF[k]; if (typeof q === 'string') return TEX[k] = surface(q); if (!q) return null;
+  const [N, relief, paint] = q, n2 = N * N, col = cv(N, N, () => 0), nor = cv(N, N, () => 0), rou = cv(N, N, () => 0), cx = col.getContext('2d'), nx = nor.getContext('2d'), rx = rou.getContext('2d'), C = cx.createImageData(N, N), M = nx.createImageData(N, N), R = rx.createImageData(N, N), H2 = new Float32Array(n2), o = { c: 1, w: 0, h: 0, r: 1 };
+  for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { paint(o, (x + .5) / N, (y + .5) / N, x, y); H2[i] = o.h; const c = o.c * 247, j = i * 4; C.data[j] = c; C.data[j + 1] = c * (1 - .42 * o.w); C.data[j + 2] = c * (1 - .85 * o.w); C.data[j + 3] = 255; const r = o.r * 128; R.data[j] = R.data[j + 1] = R.data[j + 2] = r; R.data[j + 3] = 255; }
+  const m = N - 1, s = relief * N / 512; for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) { const a = (H2[y * N + ((x - 1) & m)] - H2[y * N + ((x + 1) & m)]) * s, b = (H2[((y + 1) & m) * N + x] - H2[((y - 1) & m) * N + x]) * s, l = 1 / Math.sqrt(a * a + b * b + 1), j = i * 4; M.data[j] = 127.5 + 127.5 * a * l; M.data[j + 1] = 127.5 + 127.5 * b * l; M.data[j + 2] = 127.5 + 127.5 * l; M.data[j + 3] = 255; }
+  cx.putImageData(C, 0, 0); nx.putImageData(M, 0, 0); rx.putImageData(R, 0, 0);
+  const key = k, t = (c, srgb) => { const q = new THREE.CanvasTexture(c); q.wrapS = q.wrapT = THREE.RepeatWrapping; if (srgb) q.encoding = THREE.sRGBEncoding; const k = { fabric: 2.6, board: 2.5 }[key]; if (k) q.repeat.set(k, k); q.anisotropy = 8; return q; };
+  return TEX[k] = { map: t(col, 1), normalMap: t(nor), roughnessMap: t(rou) };
+}
+const tex = k => surface(k)?.map;
+/* the noise the shaders read: broad, medium and fine patches, plus a billowy one for clouds and dents */
+const noiseTex = (() => { const N = 256, d = new Uint8Array(N * N * 4); for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i += 4) { const u = x / N, v = y / N; d[i] = FBM(u, v, 4, 5, 1) * 255; d[i + 1] = FBM(u, v, 8, 5, 11) * 255; d[i + 2] = FBM(u, v, 32, 3, 21) * 255; d[i + 3] = (1 - Math.abs(FBM(u, v, 5, 5, 31) * 2 - 1)) * 255; } const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; })();
